@@ -1,0 +1,148 @@
+# ============================================
+# Dagster Workers Helm Chart - Values Example
+# ============================================
+
+# --- Global Settings ---
+# Applied to ALL workers unless overridden at worker level
+global:
+  namespace: dagster                                 # Kubernetes namespace
+  imagePullSecrets:
+    - name: ecr-registry-credentials                # Secret for pulling images
+  serviceAccount:
+    create: false                                   # Create new SA or use existing
+    name: dagster                                   # Existing SA name
+  automountServiceAccountToken: true                # Mount SA token to pod
+  nodeSelector:
+    node_role: jobsnode                             # Target nodes with this label
+  tolerations:
+    - key: jobsnode
+      operator: Equal
+      value: "true"
+      effect: NoSchedule
+  securityContext:
+    fsGroup: 1001
+    runAsUser: 1001
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
+
+# --- Default Resources ---
+# Applied to workers that don't specify resources
+defaultResources:
+  requests:
+    cpu: 500m
+    memory: 512Mi
+  limits:
+    cpu: "2"
+    memory: 2Gi
+
+# --- Default HPA (KEDA) Settings ---
+# Applied to workers with HPA enabled (no override)
+defaultHPA:
+  enabled: true                                     # Enable KEDA autoscaling
+  minReplicas: 5                                    # Minimum replicas
+  maxReplicas: 20                                   # Maximum replicas
+  cooldownPeriod: 300                               # Seconds before scale down
+  pollingInterval: 30                               # KEDA polling interval
+  redis:
+    address: ""                                     # Redis address for queue length
+    password: ""                                    # Redis password
+    listLength: "5"                                 # Target list length per replica
+    databaseIndex: "0"                              # Redis DB index
+
+# --- ConfigMaps ---
+# Existing ConfigMaps to mount
+configMaps:
+  dagsterInstance:
+    name: dagster-instance
+  dagsterCeleryConfig:
+    name: dagster-celery-config
+
+# ============================================
+# WORKERS LIST
+# Each entry defines a worker deployment
+# ============================================
+workers:
+  # Example 1: Basic worker with HPA
+  - name: worker-dagster                           # Worker name (required)
+    enabled: true                                   # Deploy this worker
+    image: "your-registry/image"                    # Container image
+    tag: "v1.0.0"                                   # Image tag
+    imagePullPolicy: Always                         # Image pull policy
+    replicas: 5                                     # Initial replica count
+
+    queue: "dagster"                               # Celery queue name
+
+    args:                                          # Additional worker args
+      - --concurrency=4
+      - --prefetch-multiplier=1
+      - --loglevel=info
+
+    env:                                           # Environment variables
+      - name: DAGSTER_HOME
+        value: /opt/dagster/dagster_home
+      - name: DAGSTER_PG_PASSWORD
+        valueFrom:
+          secretKeyRef:
+            key: postgresql-password
+            name: dagster-postgresql-secret
+
+    envFrom:                                       # Env from sources
+      - secretRef:
+          name: dagster-celery-config-secret
+      - secretRef:
+          name: dagster-secret
+
+    # Optional: Override resources
+    # resources:
+    #   requests:
+    #     cpu: 1000m
+    #     memory: 1Gi
+    #   limits:
+    #     cpu: "4"
+    #     memory: 4Gi
+
+    # Optional: Override nodeSelector
+    # nodeSelector:
+    #   node_role: special-node
+
+    # Optional: Override tolerations
+    # tolerations:
+    #   - key: special-workload
+    #     operator: Equal
+    #     value: "true"
+
+    # Optional: HPA override
+    # hpa:
+    #   enabled: false                              # Disable HPA for this worker
+    # OR
+    # hpa:
+    #   minReplicas: 3
+    #   maxReplicas: 15
+
+  # Example 2: High-memory worker with custom queue
+  # - name: worker-etl
+  #   enabled: true
+  #   image: "your-registry/image"
+  #   tag: "v1.0.0"
+  #   queue: "etl-jobs"                             # Custom queue name
+  #   replicas: 2
+  #   args:
+  #     - --concurrency=2
+  #   resources:
+  #     requests:
+  #       cpu: 2000m
+  #       memory: 4Gi
+  #     limits:
+  #       cpu: "8"
+  #       memory: 16Gi
+  #   nodeSelector:
+  #     node_role: high-memory
+
+  # Example 3: Fixed replicas (no HPA)
+  # - name: worker-fixed
+  #   enabled: true
+  #   image: "your-registry/image"
+  #   tag: "v1.0.0"
+  #   replicas: 3
+  #   hpa:
+  #     enabled: false                              # Disable autoscaling

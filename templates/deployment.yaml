@@ -1,0 +1,95 @@
+{{- range .Values.workers }}
+{{- if .enabled }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "dagster-workers.workerFullname" (dict "context" $ "worker" .) }}
+  namespace: {{ $.Values.global.namespace }}
+  labels:
+    {{- include "dagster-workers.workerLabels" (dict "context" $ "worker" .) | nindent 4 }}
+spec:
+  replicas: {{ .replicas }}
+  selector:
+    matchLabels:
+      {{- include "dagster-workers.workerSelectorLabels" (dict "context" $ "worker" .) | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "dagster-workers.workerSelectorLabels" (dict "context" $ "worker" .) | nindent 8 }}
+      annotations:
+        wave.pusher.com/update-on-config-change: "true"
+    spec:
+      automountServiceAccountToken: {{ $.Values.global.automountServiceAccountToken }}
+      serviceAccountName: {{ $.Values.global.serviceAccount.name }}
+      {{- with $.Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      nodeSelector:
+        {{- include "dagster-workers.workerNodeSelector" (dict "context" $ "worker" .) | nindent 8 }}
+      tolerations:
+        {{- include "dagster-workers.workerTolerations" (dict "context" $ "worker" .) | nindent 8 }}
+      securityContext:
+        {{- toYaml $.Values.global.securityContext | nindent 8 }}
+      restartPolicy: Always
+      terminationGracePeriodSeconds: 30
+      volumes:
+        - name: dagster-instance
+          configMap:
+            name: {{ $.Values.configMaps.dagsterInstance.name }}
+            defaultMode: 420
+        - name: celery-config
+          configMap:
+            name: {{ $.Values.configMaps.dagsterCeleryConfig.name }}
+            defaultMode: 420
+        - name: dagster-home-write
+          emptyDir: {}
+      containers:
+        - name: {{ include "dagster-workers.workerFullname" (dict "context" $ "worker" .) }}
+          image: "{{ .image }}:{{ .tag }}"
+          imagePullPolicy: {{ .imagePullPolicy | default "Always" }}
+          command:
+            - uv
+          args:
+            - run
+            - dagster-celery
+            - worker
+            - start
+            - -A
+            - dagster_celery.app
+            - -y
+            - /opt/dagster/dagster_home/celery-config.yaml
+            - -q
+            - {{ include "dagster-workers.workerQueue" (dict "context" $ "worker" .) }}
+            - --
+            {{- with .args }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          env:
+            - name: DAGSTER_HOME
+              value: /opt/dagster/dagster_home
+            {{- with .env }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          envFrom:
+            {{- with .envFrom }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          resources:
+            {{- include "dagster-workers.workerResources" (dict "context" $ "worker" .) | nindent 12 }}
+          securityContext:
+            {{- toYaml $.Values.global.containerSecurityContext | nindent 12 }}
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+          volumeMounts:
+            - name: dagster-instance
+              mountPath: /opt/dagster/dagster_home/dagster.yaml
+              subPath: dagster.yaml
+            - name: celery-config
+              mountPath: /opt/dagster/dagster_home/celery-config.yaml
+              subPath: celery.yaml
+            - name: dagster-home-write
+              mountPath: /opt/dagster/dagster_home
+{{- end }}
+{{- end }}

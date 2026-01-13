@@ -1,0 +1,38 @@
+{{- range .Values.workers }}
+{{- if .enabled }}
+{{- $hpa := (include "dagster-workers.workerHPA" (dict "context" $ "worker" .) | fromYaml) }}
+{{- if $hpa.enabled }}
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: {{ include "dagster-workers.workerFullname" (dict "context" $ "worker" .) }}-scaler
+  namespace: {{ $.Values.global.namespace }}
+  labels:
+    {{- include "dagster-workers.workerLabels" (dict "context" $ "worker" .) | nindent 4 }}
+spec:
+  scaleTargetRef:
+    name: {{ include "dagster-workers.workerFullname" (dict "context" $ "worker" .) }}
+    apiVersion: apps/v1
+    kind: Deployment
+  minReplicaCount: {{ $hpa.minReplicas }}
+  maxReplicaCount: {{ $hpa.maxReplicas }}
+  cooldownPeriod: {{ $hpa.cooldownPeriod }}
+  pollingInterval: {{ $hpa.pollingInterval }}
+  triggers:
+    - type: redis
+      metadata:
+        address: {{ $hpa.redis.address | quote }}
+        listName: {{ include "dagster-workers.workerQueue" (dict "context" $ "worker" .) | quote }}
+        listLength: {{ $hpa.redis.listLength | quote }}
+        databaseIndex: {{ $hpa.redis.databaseIndex | quote }}
+      {{- if $hpa.redis.authenticationRef }}
+      authenticationRef:
+        name: {{ $hpa.redis.authenticationRef }}
+      {{- else if and $hpa.redis.address $hpa.redis.password }}
+      authenticationRef:
+        name: dagster-redis-auth
+      {{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
