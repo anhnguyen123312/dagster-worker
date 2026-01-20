@@ -3,7 +3,25 @@ entries:
   dagster-workers:
   - apiVersion: v2
     appVersion: "1.0"
-    created: "2026-01-13T12:42:14.243663+07:00"
+    created: "2026-01-20T12:04:57.567241621Z"
+    description: Helm chart for deploying multiple Dagster Celery workers with KEDA
+      autoscaling
+    digest: 2d1b56a9e638644d5eed38907349009e5a4536de274db93cee4a19ed7374b39f
+    keywords:
+    - dagster
+    - celery
+    - worker
+    - keda
+    maintainers:
+    - name: DevOps Team
+    name: dagster-workers
+    type: application
+    urls:
+    - https://anhnguyen123312.github.io/dagster-worker/dagster-workers-0.1.1.tgz
+    version: 0.1.1
+  - apiVersion: v2
+    appVersion: "1.0"
+    created: "2026-01-20T12:04:57.566048569Z"
     description: Helm chart for deploying multiple Dagster Celery workers with KEDA
       autoscaling
     digest: 19cf71f4eb50846f89600ca13e572117ebd10703b53d7694ef7c2aaf458a2b78
@@ -19,4 +37,4 @@ entries:
     urls:
     - https://anhnguyen123312.github.io/dagster-worker/dagster-workers-0.1.0.tgz
     version: 0.1.0
-generated: "2026-01-13T12:42:14.242428+07:00"
+generated: "2026-01-20T12:04:57.565002331Z"
