@@ -19,6 +19,10 @@ spec:
   maxReplicaCount: {{ $hpa.maxReplicas }}
   cooldownPeriod: {{ $hpa.cooldownPeriod }}
   pollingInterval: {{ $hpa.pollingInterval }}
+  {{- if $hpa.advanced }}
+  advanced:
+    {{- toYaml $hpa.advanced | nindent 4 }}
+  {{- end }}
   triggers:
     - type: redis
       metadata:

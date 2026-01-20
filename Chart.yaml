@@ -2,7 +2,7 @@ apiVersion: v2
 name: dagster-workers
 description: Helm chart for deploying multiple Dagster Celery workers with KEDA autoscaling
 type: application
-version: 0.1.0
+version: 0.1.1
 appVersion: "1.0"
 keywords:
   - dagster

@@ -33,7 +33,7 @@ spec:
       securityContext:
         {{- toYaml $.Values.global.securityContext | nindent 8 }}
       restartPolicy: Always
-      terminationGracePeriodSeconds: 30
+      terminationGracePeriodSeconds: {{ .terminationGracePeriodSeconds | default $.Values.defaultTerminationGracePeriodSeconds | default 1800 }}
       volumes:
         - name: dagster-instance
           configMap:
@@ -80,6 +80,11 @@ spec:
             {{- include "dagster-workers.workerResources" (dict "context" $ "worker" .) | nindent 12 }}
           securityContext:
             {{- toYaml $.Values.global.containerSecurityContext | nindent 12 }}
+          {{- if or .lifecycle $.Values.defaultLifecycle }}
+          lifecycle:
+            {{- $lifecycle := .lifecycle | default $.Values.defaultLifecycle }}
+            {{- toYaml $lifecycle | nindent 12 }}
+          {{- end }}
           terminationMessagePath: /dev/termination-log
           terminationMessagePolicy: File
           volumeMounts:

@@ -25,6 +25,10 @@ global:
   containerSecurityContext:
     allowPrivilegeEscalation: false
 
+# --- Default Graceful Shutdown Settings ---
+# Prevents job loss during KEDA scale-down
+defaultTerminationGracePeriodSeconds: 1800  # 30 min - should exceed longest task duration
+
 # --- Default Resources ---
 # Applied to workers that don't specify resources
 defaultResources:

@@ -1,0 +1,71 @@
+name: PR Validation
+
+on:
+  pull_request:
+    branches:
+      - main
+      - master
+    paths:
+      - 'Chart.yaml'
+      - 'values.yaml'
+      - 'templates/**'
+      - '.github/workflows/**'
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: v3.14.0
+
+      - name: Lint Helm chart
+        run: helm lint .
+
+      - name: Template with default values
+        run: helm template test . --debug > /dev/null
+
+      - name: Template with custom values
+        run: |
+          cat <<'EOF' | helm template test . -f - --debug > /dev/null
+          defaultTerminationGracePeriodSeconds: 1800
+          defaultLifecycle:
+            preStop:
+              exec:
+                command:
+                  - /bin/sh
+                  - -c
+                  - sleep 60
+          defaultHPA:
+            enabled: true
+            minReplicas: 3
+            maxReplicas: 10
+            cooldownPeriod: 300
+            pollingInterval: 30
+            redis:
+              address: "redis:6379"
+              listLength: "5"
+              databaseIndex: "0"
+            advanced:
+              horizontalPodAutoscalerConfig:
+                behavior:
+                  scaleDown:
+                    stabilizationWindowSeconds: 600
+                    policies:
+                      - type: Pods
+                        value: 1
+                        periodSeconds: 300
+                    selectPolicy: Min
+          EOF
+
+      - name: Check version bump
+        run: |
+          if git diff --name-only origin/${{ github.base_ref }}...HEAD | grep -q "templates/\|values.yaml"; then
+            if ! git diff origin/${{ github.base_ref }}...HEAD -- Chart.yaml | grep -q "^+version:"; then
+              echo "::warning::Template or values changed but Chart.yaml version was not bumped"
+            fi
+          fi
